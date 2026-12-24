@@ -718,6 +718,28 @@ class RobotsTxtTest extends TestCase
     }
 
     #[Test]
+    public function percent_encoded_unreserved_characters_match_their_plain_form(): void
+    {
+        // the last example of RFC 9309, section 2.2.2
+        $robots = new RobotsTxt("User-agent: *\nDisallow: /foo/bar/%62%61%7A\nDisallow: /~joe/\nAllow: /%7ejoe/public%2Dfiles\n");
+
+        $this->assertFalse($robots->allows('/foo/bar/baz', 'foobot'));
+        $this->assertFalse($robots->allows('/foo/bar/%62%61%7A', 'foobot'));
+        $this->assertFalse($robots->allows('https://example.com/%7Ejoe/private', 'foobot'));
+        $this->assertFalse($robots->allows('/~joe/private', 'foobot'));
+        $this->assertTrue($robots->allows('/~joe/public-files', 'foobot'));
+
+        // reserved characters and escaped percent signs keep their meaning
+        $robots = new RobotsTxt("User-agent: *\nDisallow: /a%2Fb\nDisallow: /c%2A\nDisallow: /d%2561\n");
+
+        $this->assertFalse($robots->allows('/a%2fb', 'foobot'));
+        $this->assertTrue($robots->allows('/a/b', 'foobot'));
+        $this->assertTrue($robots->allows('/cd', 'foobot'));
+        $this->assertTrue($robots->allows('/d%61', 'foobot'));
+        $this->assertTrue($robots->allows('/da', 'foobot'));
+    }
+
+    #[Test]
     public function encoding_preserves_wildcards_anchors_and_rule_precedence(): void
     {
         $robots = RobotsTxt::create("User-agent: *\nDisallow: /café/*$\nAllow: /caf%c3%a9/public\nDisallow: /café/public/private\n");

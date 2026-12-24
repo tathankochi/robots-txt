@@ -514,13 +514,18 @@ class RobotsTxt
 
     /**
      * Percent-encodes bytes outside the ASCII range and uppercases percent-encoded bytes,
-     * so `/café`, `/caf%C3%A9` and `/caf%c3%a9` are the same path. See RFC 9309, section 2.2.2.
+     * so `/café`, `/caf%C3%A9` and `/caf%c3%a9` are the same path. Decodes unreserved characters,
+     * so `/%7Ejoe` and `/~joe` are the same path too. See RFC 9309, section 2.2.2.
      */
     protected function encodePath(string $path): string
     {
         return preg_replace_callback(
             '/%[0-9A-Fa-f]{2}|[\x80-\xFF]/',
-            fn (array $match): string => $match[0][0] === '%' ? strtoupper($match[0]) : '%'.strtoupper(bin2hex($match[0])),
+            function (array $match): string {
+                $byte = $match[0][0] === '%' ? hex2bin(substr($match[0], 1)) : $match[0];
+
+                return preg_match('/[A-Za-z0-9._~-]/', $byte) === 1 ? $byte : '%'.strtoupper(bin2hex($byte));
+            },
             $path,
         ) ?? $path;
     }
